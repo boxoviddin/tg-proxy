@@ -1,0 +1,34 @@
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+
+    // CORS preflight
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      });
+    }
+
+    // Forward everything after /telegram-api to api.telegram.org
+    const targetUrl = 'https://api.telegram.org' + url.pathname.replace('/telegram-api', '') + url.search;
+
+    const resp = await fetch(targetUrl, {
+      method: request.method,
+      headers: request.headers,
+      body: request.method === 'POST' ? request.body : undefined,
+    });
+
+    const newHeaders = new Headers(resp.headers);
+    newHeaders.set('Access-Control-Allow-Origin', '*');
+
+    return new Response(resp.body, {
+      status: resp.status,
+      statusText: resp.statusText,
+      headers: newHeaders,
+    });
+  },
+};
