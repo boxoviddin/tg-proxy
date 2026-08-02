@@ -1,34 +1,659 @@
-export default {
-  async fetch(request) {
-    const url = new URL(request.url);
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS TOP-UP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0710;
+    --surface:#160D1E;
+    --surface2:#1E1229;
+    --line:#3A2748;
+    --text:#F6F0FA;
+    --muted:#AC96C2;
+    --pink:#FF2E93;
+    --pink-dim:#3A1229;
+    --purple:#9B4DFF;
+    --purple-dim:#241238;
+    --cyan:#29DDEE;
+    --cyan-dim:#0F2A30;
+    --danger:#FF5C5C;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(circle at 10% 0%, rgba(255,46,147,0.16), transparent 45%),
+      radial-gradient(circle at 90% 100%, rgba(41,221,238,0.14), transparent 45%),
+      radial-gradient(circle at 50% 50%, rgba(155,77,255,0.08), transparent 60%),
+      var(--bg);
+    font-family:'Inter',sans-serif;
+    color:var(--text);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:24px 12px;
+  }
+  .phone{
+    width:100%;
+    max-width:420px;
+    height:860px;
+    max-height:92vh;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:32px;
+    overflow:hidden;
+    position:relative;
+    box-shadow:0 30px 90px -20px rgba(255,20,130,0.25), 0 0 0 1px rgba(255,255,255,0.02) inset;
+    display:flex;
+    flex-direction:column;
+  }
+  .noise{
+    position:absolute; inset:0; pointer-events:none; opacity:0.04; mix-blend-mode:overlay;
+    background-image:repeating-linear-gradient(0deg, #fff 0px, transparent 1px, transparent 2px);
+  }
 
-    // CORS preflight
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
-        },
-      });
-    }
+  .topbar{
+    padding:22px 20px 16px;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--line);
+    flex-shrink:0;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand .mark{
+    width:36px; height:36px; border-radius:10px;
+    background:linear-gradient(135deg, var(--pink), var(--purple) 55%, var(--cyan));
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Chakra Petch',sans-serif; font-weight:700; font-size:16px; color:#0B0710;
+  }
+  .brand .name{font-family:'Chakra Petch',sans-serif; font-weight:700; font-size:17px; letter-spacing:0.5px;}
+  .brand .name span{
+    background:linear-gradient(90deg, var(--pink), var(--cyan));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .balance-chip{
+    font-size:11px; color:var(--muted); background:var(--surface2);
+    border:1px solid var(--line); padding:6px 10px; border-radius:20px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .balance-chip b{color:var(--text); font-weight:600;}
 
-    // Forward everything after /telegram-api to api.telegram.org
-    const targetUrl = 'https://api.telegram.org' + url.pathname.replace('/telegram-api', '') + url.search;
+  .screen{
+    flex:1; overflow-y:auto; display:none; flex-direction:column;
+    animation:fadeIn .35s ease;
+  }
+  .screen.active{display:flex;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
 
-    const resp = await fetch(targetUrl, {
-      method: request.method,
-      headers: request.headers,
-      body: request.method === 'POST' ? request.body : undefined,
-    });
+  .home-head{padding:22px 20px 6px;}
+  .eyebrow{font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; font-weight:600;}
+  .home-title{font-family:'Chakra Petch',sans-serif; font-size:22px; font-weight:600; margin-top:6px; line-height:1.3;}
+  .games{padding:18px 20px 24px; display:flex; flex-direction:column; gap:14px;}
 
-    const newHeaders = new Headers(resp.headers);
-    newHeaders.set('Access-Control-Allow-Origin', '*');
+  .game-card{
+    position:relative;
+    border-radius:18px;
+    padding:18px 18px;
+    border:1px solid var(--line);
+    background:var(--surface2);
+    cursor:pointer;
+    overflow:hidden;
+    display:flex; align-items:center; justify-content:space-between;
+    transition:transform .25s ease, border-color .25s ease;
+  }
+  .game-card:active{transform:scale(0.98);}
+  .game-card::before{
+    content:"";
+    position:absolute; top:0; right:-30%; width:60%; height:100%;
+    background:linear-gradient(120deg, transparent 40%, var(--accent) 50%, transparent 60%);
+    opacity:0.10;
+    transform:skewX(-18deg);
+  }
+  .game-card.pubg{--accent:var(--pink);}
+  .game-card.ml{--accent:var(--purple);}
+  .game-card.rbx{--accent:var(--cyan);}
+  .game-card:hover{border-color:var(--accent);}
 
-    return new Response(resp.body, {
-      status: resp.status,
-      statusText: resp.statusText,
-      headers: newHeaders,
-    });
+  .gc-left{display:flex; align-items:center; gap:14px; z-index:1;}
+  .gc-icon{
+    width:48px; height:48px; border-radius:14px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px;
+    background:color-mix(in srgb, var(--accent) 20%, transparent);
+    border:1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  .gc-title{font-family:'Chakra Petch',sans-serif; font-weight:600; font-size:16px;}
+  .gc-sub{font-size:12px; color:var(--muted); margin-top:2px;}
+  .gc-arrow{color:var(--accent); font-size:18px; z-index:1;}
+
+  .info-note{
+    margin:0 20px 20px; padding:14px 16px; border-radius:14px;
+    background:var(--surface2); border:1px dashed var(--line);
+    font-size:12px; color:var(--muted); line-height:1.6;
+  }
+
+  .list-head{
+    padding:18px 16px 14px; display:flex; align-items:center; gap:12px;
+    border-bottom:1px solid var(--line); flex-shrink:0;
+  }
+  .back-btn{
+    width:36px; height:36px; border-radius:10px; background:var(--surface2);
+    border:1px solid var(--line); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:16px; color:var(--text); flex-shrink:0;
+  }
+  .list-head-title{font-family:'Chakra Petch',sans-serif; font-weight:600; font-size:16px;}
+  .list-head-sub{font-size:11px; color:var(--muted); margin-top:2px;}
+
+  .price-list{padding:14px 16px 24px; display:flex; flex-direction:column; gap:10px;}
+  .price-item{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--surface2); border:1px solid var(--line); border-radius:14px;
+    padding:13px 14px;
+  }
+  .pi-left{display:flex; align-items:center; gap:12px;}
+  .pi-badge{
+    width:40px; height:40px; border-radius:11px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background:color-mix(in srgb, var(--accent) 18%, transparent);
+    color:var(--accent); font-size:17px;
+  }
+  .pi-amount{font-weight:600; font-size:14px;}
+  .pi-amount small{color:var(--muted); font-weight:500;}
+  .pi-price{font-size:12.5px; color:var(--muted); margin-top:2px;}
+  .buy-btn{
+    background:var(--accent); color:#0B0710; border:none; border-radius:10px;
+    padding:9px 14px; font-weight:700; font-size:12.5px; cursor:pointer;
+    font-family:'Inter',sans-serif; white-space:nowrap;
+    transition:filter .2s ease;
+  }
+  .buy-btn:active{filter:brightness(0.9);}
+
+  .modal-backdrop{
+    position:absolute; inset:0; background:rgba(6,3,10,0.78);
+    backdrop-filter:blur(2px);
+    display:none; align-items:flex-end; justify-content:center;
+    z-index:20;
+  }
+  .modal-backdrop.active{display:flex;}
+  .sheet{
+    width:100%; max-height:88%; overflow-y:auto;
+    background:var(--surface); border-top:1px solid var(--line);
+    border-radius:22px 22px 0 0; padding:22px 20px 26px;
+    animation:slideUp .3s ease;
+  }
+  @keyframes slideUp{from{transform:translateY(100%);} to{transform:translateY(0);}}
+  .sheet-grip{width:40px; height:4px; background:var(--line); border-radius:3px; margin:0 auto 18px;}
+  .sheet-title{font-family:'Chakra Petch',sans-serif; font-weight:600; font-size:17px;}
+  .sheet-sub{font-size:12.5px; color:var(--muted); margin-top:4px; margin-bottom:18px;}
+
+  .order-summary{
+    background:var(--surface2); border:1px solid var(--line); border-radius:14px;
+    padding:14px; display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:18px;
+  }
+  .order-summary .os-amount{font-weight:600; font-size:14.5px;}
+  .order-summary .os-price{color:var(--accent); font-weight:700; font-size:14.5px;}
+
+  .field-label{font-size:12px; color:var(--muted); margin-bottom:7px; display:block; font-weight:500;}
+  .field-input{
+    width:100%; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+    padding:13px 14px; color:var(--text); font-size:14.5px; font-family:'Inter',sans-serif;
+    margin-bottom:14px; outline:none;
+  }
+  .field-input:focus{border-color:var(--accent);}
+  .field-hint{font-size:11px; color:var(--muted); margin-top:-8px; margin-bottom:16px;}
+
+  .confirm-btn{
+    width:100%; background:var(--accent); color:#0B0710; border:none; border-radius:13px;
+    padding:15px; font-weight:700; font-size:14.5px; cursor:pointer; font-family:'Inter',sans-serif;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .cancel-link{
+    text-align:center; margin-top:14px; font-size:12.5px; color:var(--muted); cursor:pointer;
+  }
+
+  .spinner{
+    width:16px; height:16px; border-radius:50%;
+    border:2px solid rgba(11,7,16,0.25); border-top-color:#0B0710;
+    animation:spin .7s linear infinite; display:none;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .pay-amount-box{
+    background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface2)), var(--surface2));
+    border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-radius:16px; padding:16px; text-align:center; margin-bottom:18px;
+  }
+  .pay-amount-box .pab-label{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:6px;}
+  .pay-amount-box .pab-value{font-family:'Chakra Petch',sans-serif; font-weight:700; font-size:26px; color:var(--accent);}
+
+  .card-box{
+    background:linear-gradient(135deg, #1A0F26, #241333 55%, #142530);
+    border:1px solid var(--line); border-radius:16px; padding:18px;
+    position:relative; overflow:hidden; margin-bottom:16px;
+  }
+  .card-box::before{
+    content:""; position:absolute; top:-40%; right:-20%; width:70%; height:140%;
+    background:linear-gradient(120deg, transparent 40%, rgba(255,46,147,0.18) 50%, transparent 60%);
+    transform:skewX(-18deg);
+  }
+  .card-box-label{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:10px; z-index:1; position:relative;}
+  .card-number{
+    font-family:'Chakra Petch',sans-serif; font-size:19px; font-weight:600; letter-spacing:2px;
+    margin-bottom:12px; z-index:1; position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .copy-btn{
+    background:var(--surface2); border:1px solid var(--line); color:var(--text);
+    font-size:11px; padding:6px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;
+    font-family:'Inter',sans-serif;
+  }
+  .copy-btn.copied{border-color:var(--cyan); color:var(--cyan);}
+  .card-holder{font-size:13px; color:var(--muted); z-index:1; position:relative;}
+  .card-holder b{color:var(--text); font-weight:600; letter-spacing:0.5px;}
+
+  .upload-box{
+    border:1.5px dashed var(--line); border-radius:14px; padding:18px; text-align:center;
+    cursor:pointer; margin-bottom:16px; background:var(--surface2); position:relative;
+    transition:border-color .2s ease;
+  }
+  .upload-box.has-file{border-color:var(--accent);}
+  .upload-box input{position:absolute; inset:0; opacity:0; cursor:pointer;}
+  .upload-icon{font-size:24px; margin-bottom:8px;}
+  .upload-text{font-size:12.5px; color:var(--muted);}
+  .upload-preview{max-width:100%; max-height:140px; border-radius:10px; margin-top:10px; display:none;}
+
+  .wait-wrap{text-align:center; padding:14px 6px 6px; display:none;}
+  .wait-icon{
+    width:64px; height:64px; border-radius:50%; margin:0 auto 18px;
+    background:color-mix(in srgb, var(--accent) 18%, transparent);
+    border:1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    display:flex; align-items:center; justify-content:center; font-size:26px;
+    position:relative;
+  }
+  .wait-ring{
+    position:absolute; inset:-6px; border-radius:50%;
+    border:2px solid transparent; border-top-color:var(--accent);
+    animation:spin 1s linear infinite;
+  }
+  .wait-title{font-family:'Chakra Petch',sans-serif; font-weight:700; font-size:18px; margin-bottom:8px;}
+  .wait-sub{font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:20px;}
+  .wait-card{
+    background:var(--surface2); border:1px solid var(--line); border-radius:14px;
+    padding:14px; text-align:left; font-size:12.5px; color:var(--muted); margin-bottom:20px;
+  }
+  .wait-card div{display:flex; justify-content:space-between; padding:5px 0;}
+  .wait-card div b{color:var(--text); font-weight:600;}
+  .wait-card div+div{border-top:1px solid var(--line);}
+
+  ::-webkit-scrollbar{width:0px;}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="noise"></div>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="mark">N</div>
+      <div class="name">NEXUS<span>TOP-UP</span></div>
+    </div>
+    <div class="balance-chip">🎮 <b>O'yin do'koni</b></div>
+  </div>
+
+  <div class="screen active" id="screen-home">
+    <div class="home-head">
+      <div class="eyebrow">Xush kelibsiz</div>
+      <div class="home-title">Sevimli o'yiningizni tanlang va bir zumda to'ldiring</div>
+    </div>
+    <div class="games" id="gamesList"></div>
+    <div class="info-note">ℹ️ To'lov qilingandan so'ng chekni yuklang — buyurtmangiz chek, ID va Telegram nikingiz bilan birga to'g'ridan-to'g'ri administratorga yuboriladi va tez orada tasdiqlanadi.</div>
+  </div>
+
+  <div class="screen" id="screen-list">
+    <div class="list-head">
+      <div class="back-btn" onclick="goHome()">←</div>
+      <div>
+        <div class="list-head-title" id="listTitle">—</div>
+        <div class="list-head-sub" id="listSub">Kerakli miqdorni tanlang</div>
+      </div>
+    </div>
+    <div class="price-list" id="priceList"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalId">
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title">Buyurtmani rasmiylashtirish</div>
+    <div class="sheet-sub" id="modalSub">O'yin ID raqamingizni kiriting</div>
+
+    <div class="order-summary">
+      <div class="os-amount" id="osAmount">—</div>
+      <div class="os-price" id="osPrice">—</div>
+    </div>
+
+    <label class="field-label" id="idFieldLabel">Player ID</label>
+    <input class="field-input" id="playerIdInput" placeholder="Masalan: 512983671" />
+    <div class="field-hint" id="idHint">ID raqamingizni o'yin profilingizdan topishingiz mumkin</div>
+
+    <button class="confirm-btn" onclick="goToPayment()">Davom etish</button>
+    <div class="cancel-link" onclick="closeModal('modalId')">Bekor qilish</div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalPay">
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+
+    <div id="payFormWrap">
+      <div class="sheet-title">To'lovni amalga oshiring</div>
+      <div class="sheet-sub">Quyidagi summani ko'rsatilgan kartaga o'tkazing</div>
+
+      <div class="pay-amount-box">
+        <div class="pab-label">To'lov summasi</div>
+        <div class="pab-value" id="payAmount">—</div>
+      </div>
+
+      <div class="card-box">
+        <div class="card-box-label">Karta raqami</div>
+        <div class="card-number">
+          <span>4916 9903 1349 6660</span>
+          <button class="copy-btn" id="copyBtn" onclick="copyCard()">Nusxalash</button>
+        </div>
+        <div class="card-holder">Karta egasi: <b>SHAMSIDDINOVA NODIRAXON</b></div>
+      </div>
+
+      <label class="field-label">Telegram username</label>
+      <input class="field-input" id="tgUsernameInput" placeholder="@username" />
+      <div class="field-hint" id="tgHint">Siz bilan bog'lanish uchun Telegram nikingizni kiriting</div>
+
+      <label class="field-label">To'lov chekini yuklang</label>
+      <div class="upload-box" id="uploadBox">
+        <input type="file" accept="image/*" id="screenshotInput" onchange="onFileSelected(event)"/>
+        <div id="uploadContent">
+          <div class="upload-icon">📎</div>
+          <div class="upload-text">O'tkazma skrinshotini shu yerga joylang</div>
+        </div>
+        <img id="uploadPreview" class="upload-preview" />
+      </div>
+
+      <button class="confirm-btn" onclick="submitOrder()">
+        <span class="spinner" id="paySpinner"></span>
+        <span id="confirmBtnText">Tasdiqlash</span>
+      </button>
+      <div class="cancel-link" onclick="closeModal('modalPay')">Bekor qilish</div>
+    </div>
+
+    <div class="wait-wrap" id="waitWrap">
+      <div class="wait-icon"><div class="wait-ring"></div>⏳</div>
+      <div class="wait-title">Iltimos, kutib turing</div>
+      <div class="wait-sub">To'lovingiz tekshirilmoqda. Tasdiqlangandan so'ng buyurtmangiz ko'rsatilgan ID'ga yuklab beriladi.</div>
+      <div class="wait-card" id="waitCard"></div>
+      <button class="confirm-btn" onclick="finishWait()">Bosh sahifaga qaytish</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const GAMES = {
+  pubg: {
+    title: "PUBG Mobile", sub: "UC to'ldirish", icon: "🪖", cls: "pubg", unit: "UC",
+    idLabel: "Player ID", idHint: "ID raqamingizni PUBG Mobile profilingizdan topishingiz mumkin",
+    items: [
+      [60,13000],[120,26000],[180,39000],[240,52000],[325,60000],[385,73000],
+      [660,118000],[720,131000],[985,178000],[1320,236000],[1800,295000],
+      [1920,321000],[2125,355000],[2460,413000],[3850,570000],[4175,630000],
+      [4510,688000],[5170,806000],[5650,865000],[6035,938000],[8100,1125000],
+      [16200,2250000]
+    ]
   },
+  ml: {
+    title: "Mobile Legends", sub: "Almaz to'ldirish", icon: "💎", cls: "ml", unit: "Almaz",
+    idLabel: "ID (Server ID bilan)", idHint: "Masalan: 123456789 (1234) — ID va Server ID'ni birga kiriting",
+    items: [
+      [55,13000],[88,18000],[176,34000],[253,47000],[270,52000],[344,65000],
+      [514,97000],[560,110000],[706,135500],[880,165000],[970,185000],
+      [1200,240000],[1400,270000],[2200,400000],[3675,710000],[5520,1000000],
+      [6228,1150000],[9333,1525000]
+    ]
+  },
+  rbx: {
+    title: "Roblox", sub: "Robux to'ldirish", icon: "🧱", cls: "rbx", unit: "Robux",
+    idLabel: "Username / ID", idHint: "Roblox profilingizdagi username yoki ID raqamini kiriting",
+    items: [
+      [40,8000],[80,16000],[120,24000],[160,32000],[200,40000],[240,48000],
+      [280,56000],[320,64000],[360,70000],[400,75000],[500,78000],[580,91000],
+      [660,105000],[700,115000],[780,130000],[1000,140000],[2000,270000],
+      [5250,680000],[11000,1260000],[24000,2800000]
+    ]
+  }
 };
+
+function fmt(n){
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+const gamesList = document.getElementById('gamesList');
+Object.entries(GAMES).forEach(([key,g])=>{
+  const card = document.createElement('div');
+  card.className = `game-card ${g.cls}`;
+  card.onclick = ()=>openList(key);
+  card.innerHTML = `
+    <div class="gc-left">
+      <div class="gc-icon">${g.icon}</div>
+      <div>
+        <div class="gc-title">${g.title}</div>
+        <div class="gc-sub">${g.sub}</div>
+      </div>
+    </div>
+    <div class="gc-arrow">›</div>
+  `;
+  gamesList.appendChild(card);
+});
+
+let currentGame = null;
+let currentItem = null;
+let currentId = null;
+let hasScreenshot = false;
+let screenshotFile = null;
+
+const BOT_TOKEN = "8932392075:AAFxeBU4kXyRRadcLl2-uvaFuVJkpO2KEac";
+const CHAT_ID = "7575052801";
+
+function openList(key){
+  currentGame = key;
+  const g = GAMES[key];
+  document.getElementById('listTitle').textContent = g.title;
+  document.getElementById('listSub').textContent = g.sub + " — narxni tanlang";
+  const wrap = document.getElementById('priceList');
+  wrap.innerHTML = '';
+  g.items.forEach(([amount, price])=>{
+    const row = document.createElement('div');
+    row.className = 'price-item';
+    row.innerHTML = `
+      <div class="pi-left">
+        <div class="pi-badge">${g.icon}</div>
+        <div>
+          <div class="pi-amount">${fmt(amount)} <small>${g.unit}</small></div>
+          <div class="pi-price">${fmt(price)} so'm</div>
+        </div>
+      </div>
+      <button class="buy-btn">Sotib olish</button>
+    `;
+    row.querySelector('.buy-btn').onclick = ()=>openBuy(amount, price);
+    wrap.appendChild(row);
+  });
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-list').classList.add('active');
+  setAccent(g.cls);
+}
+
+function setAccent(cls){
+  document.documentElement.style.setProperty('--accent', `var(--${cls==='pubg'?'pink':cls==='ml'?'purple':'cyan'})`);
+}
+
+function goHome(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-home').classList.add('active');
+}
+
+function openBuy(amount, price){
+  currentItem = {amount, price};
+  const g = GAMES[currentGame];
+  document.getElementById('modalSub').textContent = `${g.title} uchun buyurtma ma'lumotlari`;
+  document.getElementById('osAmount').textContent = `${fmt(amount)} ${g.unit}`;
+  document.getElementById('osPrice').textContent = `${fmt(price)} so'm`;
+  document.getElementById('idFieldLabel').textContent = g.idLabel;
+  document.getElementById('idHint').textContent = g.idHint;
+  document.getElementById('playerIdInput').value = '';
+  openModal('modalId');
+}
+
+function goToPayment(){
+  const idVal = document.getElementById('playerIdInput').value.trim();
+  if(!idVal){
+    const input = document.getElementById('playerIdInput');
+    input.style.borderColor = 'var(--danger)';
+    input.placeholder = 'ID kiritish shart!';
+    input.focus();
+    return;
+  }
+  currentId = idVal;
+  closeModal('modalId');
+
+  document.getElementById('payAmount').textContent = `${fmt(currentItem.price)} so'm`;
+  document.getElementById('confirmBtnText').textContent = 'Tasdiqlash';
+  document.getElementById('paySpinner').style.display = 'none';
+  document.getElementById('payFormWrap').style.display = 'block';
+  document.getElementById('waitWrap').style.display = 'none';
+  document.getElementById('tgUsernameInput').value = '';
+  document.getElementById('tgUsernameInput').style.borderColor = '';
+  resetUpload();
+  openModal('modalPay');
+}
+
+function openModal(id){ document.getElementById(id).classList.add('active'); }
+function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+
+function copyCard(){
+  const btn = document.getElementById('copyBtn');
+  navigator.clipboard.writeText('4916990313496660').then(()=>{
+    btn.textContent = 'Nusxalandi ✓';
+    btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent='Nusxalash'; btn.classList.remove('copied'); }, 1800);
+  }).catch(()=>{});
+}
+
+function resetUpload(){
+  hasScreenshot = false;
+  document.getElementById('screenshotInput').value = '';
+  document.getElementById('uploadPreview').style.display = 'none';
+  document.getElementById('uploadContent').style.display = 'block';
+  document.getElementById('uploadBox').classList.remove('has-file');
+}
+
+function onFileSelected(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  screenshotFile = file;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    const preview = document.getElementById('uploadPreview');
+    preview.src = ev.target.result;
+    preview.style.display = 'block';
+    document.getElementById('uploadContent').style.display = 'none';
+    document.getElementById('uploadBox').classList.add('has-file');
+    hasScreenshot = true;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function sendOrderToTelegram(){
+  const g = GAMES[currentGame];
+  const tgUsername = document.getElementById('tgUsernameInput').value.trim();
+  const caption =
+    `🛒 YANGI BUYURTMA\n\n` +
+    `🎮 O'yin: ${g.title}\n` +
+    `📦 Miqdor: ${fmt(currentItem.amount)} ${g.unit}\n` +
+    `💵 Summa: ${fmt(currentItem.price)} so'm\n` +
+    `🆔 O'yin ID: ${currentId}\n` +
+    `👤 Telegram: ${tgUsername}`;
+
+  const formData = new FormData();
+  formData.append('chat_id', CHAT_ID);
+  formData.append('caption', caption);
+  formData.append('photo', screenshotFile, screenshotFile.name || 'chek.jpg');
+
+  const resp = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+    method: 'POST',
+    body: formData
+  });
+  const data = await resp.json();
+  if(!data.ok){
+    throw new Error(data.description || 'Telegramga yuborishda xatolik');
+  }
+  return data;
+}
+
+async function submitOrder(){
+  const tgInput = document.getElementById('tgUsernameInput');
+  const tgUsername = tgInput.value.trim();
+  if(!tgUsername){
+    tgInput.style.borderColor = 'var(--danger)';
+    tgInput.focus();
+    return;
+  }
+  tgInput.style.borderColor = '';
+
+  if(!hasScreenshot){
+    const box = document.getElementById('uploadBox');
+    box.style.borderColor = 'var(--danger)';
+    setTimeout(()=>{ box.style.borderColor = ''; }, 1500);
+    return;
+  }
+
+  const btn = document.querySelector('#payFormWrap .confirm-btn');
+  const spinner = document.getElementById('paySpinner');
+  const text = document.getElementById('confirmBtnText');
+  spinner.style.display = 'inline-block';
+  text.textContent = 'Yuborilmoqda...';
+  btn.style.pointerEvents = 'none';
+
+  try{
+    await sendOrderToTelegram();
+
+    const g = GAMES[currentGame];
+    document.getElementById('waitCard').innerHTML = `
+      <div><span>O'yin</span><b>${g.title}</b></div>
+      <div><span>Miqdor</span><b>${fmt(currentItem.amount)} ${g.unit}</b></div>
+      <div><span>Summa</span><b>${fmt(currentItem.price)} so'm</b></div>
+      <div><span>ID</span><b>${currentId}</b></div>
+      <div><span>Telegram</span><b>${tgUsername}</b></div>
+    `;
+    document.getElementById('payFormWrap').style.display = 'none';
+    document.getElementById('waitWrap').style.display = 'block';
+    setAccent(g.cls);
+  }catch(err){
+    text.textContent = 'Xatolik! Qayta urinib ko\'ring';
+    tgInput.style.borderColor = '';
+    setTimeout(()=>{ text.textContent = 'Tasdiqlash'; }, 2500);
+    console.error(err);
+  }finally{
+    spinner.style.display = 'none';
+    btn.style.pointerEvents = 'auto';
+  }
+}
+
+function finishWait(){
+  closeModal('modalPay');
+  goHome();
+}
+</script>
+
+</body>
+</html>
