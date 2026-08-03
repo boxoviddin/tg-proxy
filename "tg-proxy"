@@ -464,6 +464,9 @@ let screenshotFile = null;
 
 const BOT_TOKEN = "8932392075:AAFxeBU4kXyRRadcLl2-uvaFuVJkpO2KEac";
 const CHAT_ID = "7575052801";
+// 1-qadamda deploy qilgan Cloudflare Worker manzilingizni shu yerga qo'ying:
+// masalan: "https://tg-proxy.sizning-nom.workers.dev/telegram-api"
+const API_BASE = "https://tglingering-credit-22bc.zboxoviddin.workers.dev/telegram-api";
 
 function openList(key){
   currentGame = key;
@@ -589,7 +592,7 @@ async function sendOrderToTelegram(){
   formData.append('caption', caption);
   formData.append('photo', screenshotFile, screenshotFile.name || 'chek.jpg');
 
-  const resp = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+  const resp = await fetch(`${API_BASE}/bot${BOT_TOKEN}/sendPhoto`, {
     method: 'POST',
     body: formData
   });
